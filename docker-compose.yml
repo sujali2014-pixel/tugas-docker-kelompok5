@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  # ----------------------------------------------------------------
+  # 1. API GATEWAY
+  # ----------------------------------------------------------------
+  api-gateway:
+    image: nginx:alpine
+    container_name: api-gateway
+    restart: always
+    depends_on:
+      - auth-service
+      - acad-service
+    ports:
+      - "8081:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - kel-uas-net
+
+  # ----------------------------------------------------------------
+  # 2. AUTH SERVICE
+  # ----------------------------------------------------------------
+  auth-service:
+    container_name: auth-service
+    build: ./auth-service
+    depends_on:
+      - auth-db
+    environment:
+      - NODE_ENV=development
+      - PORT=3001
+      - MONGO_URI=mongodb://auth-db:27017/auth
+      - JWT_SECRET=rahasia12345
+    networks:
+      - kel-uas-net
+   
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  auth-db:
+    image: mongo:6.0
+    container_name: auth-db
+    restart: always ###
+    networks:
+      - kel-uas-net
+    ports:
+      - "27017:27017"
+    volumes:
+      - ./auth-data:/data/db
+
+  # ----------------------------------------------------------------
+  # 3. ACAD SERVICE
+  # ----------------------------------------------------------------
+  acad-service:
+    container_name: acad-service
+    build: ./acad-service
+    ports:
+      - "8080:8080"
+    depends_on:
+      - acad-db
+    environment:
+      - DB_HOST=acad-db
+      - DB_USER=productuser
+      - DB_PASSWORD=productpass
+      - DB_NAME=products
+      - DB_PORT=5432
+    networks:
+      - kel-uas-net
+
+  acad-db:
+    image: postgres:13
+    container_name: acad-db
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=productuser
+      - POSTGRES_PASSWORD=productpass
+      - POSTGRES_DB=products
+    networks:
+      - kel-uas-net
+    volumes:
+      - acad-data:/var/lib/postgresql/data
+      - ./db_kelas.sql:/docker-entrypoint-initdb.d/init.sql
+
+# ----------------------------------------------------------------
+# NETWORK & VOLUME
+# ----------------------------------------------------------------
+networks:
+  kel-uas-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.16.0.0/28  ###
+
+volumes:
+  acad-data:

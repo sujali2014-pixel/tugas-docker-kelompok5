@@ -1,0 +1,6 @@
+auth-data/
+acad-data/
+__pycache__/
+*.pyc
+node_modules/
+.vscode/
